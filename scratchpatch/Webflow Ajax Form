@@ -1,0 +1,122 @@
+document.getElementById("submit").disabled = true;
+
+ajaxFormSubmit = function( form ) {
+    var container = form.parent();
+    var doneBlock = $(".w-form-done", container);
+    var failBlock = $(".w-form-fail", container);
+    var action = form.attr("action");
+    var successRedirect = form.attr("redirect") || form.data("redirect") || '';
+    var data = {
+        fields: Object.fromEntries(new FormData(form[0])),
+        meta: {
+            href: location.href
+        }
+    };
+
+    $.ajax({
+        type: 'post',
+        url: action,
+        contentType: "application/json",
+        data: JSON.stringify(data),
+        success: function (resultData) {
+            window.dataLayer = window.dataLayer || [];
+            window.dataLayer.push({
+                'event': 'Form Submission',
+                'formType': 'Request Quote',
+                'formProduct': data.fields.product,
+                'user_data' : {
+                    'email_address': data.fields.email||null,
+                    'phone_number': data.fields.phone_e164||null,
+                    'address': {
+                        'first_name': data.fields.firstname||null,
+                        'last_name': data.fields.lastname||null
+                    }
+                }
+            });
+            if (successRedirect) {
+                window.location.href = successRedirect;
+            } else {
+                form.hide();
+                doneBlock.show();
+                failBlock.hide(); 
+                $('#success')[0].scrollIntoView(false);
+            };
+        },
+        error: function (e) {
+            form.show();
+            doneBlock.hide();
+            failBlock.show();
+            console.log(e);
+        }
+    })
+};
+
+jQuery.validator.addMethod("validPhoneNumber", function(value, element) {
+    if (value.trim()) {
+        const iti = window.intlTelInputGlobals.getInstance(element);
+        return (iti.isValidNumber() && (iti.getNumber().length > 11));
+    }
+    return true
+}, "Invalid phone number");
+
+var phone_iti = window.intlTelInput(
+    document.getElementById("phone"),
+    {
+        utilsScript : "https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.15/js/utils.min.js",
+        preferredCountries: ['za'],
+        hiddenInput: "phone_e164"
+    }
+)
+
+$(function(){
+    $(':input[type="hidden"][name="rx_click_id"]').val(getTracking('rx_click_id'));
+    $(':input[type="hidden"][name="gclid"]').val(getTracking('gclid'));
+    $(':input[type="hidden"][name="source"]').val(getTracking('source'));
+
+    var submitBtn = $(':input[type="submit"]');
+    $("#wf-form-request-quote").validate({
+        errorClass: "form-error",
+        validClass: "form-valid",
+        errorPlacement: function(error, element) {
+            if (element.parent().hasClass("iti")) {
+                error.insertAfter(element.parent())
+            } else {
+                error.insertAfter(element)
+            }
+        },
+        highlight: function(element, errorClass, validClass) {
+            $(element).addClass('field-error').removeClass('field-valid');
+        },
+        unhighlight: function(element, errorClass, validClass) {
+            $(element).addClass('field-valid').removeClass('field-error');
+        },
+        submitHandler: function (form) {
+            submitBtn.prop('disabled', true).css("cursor", "progress");
+            ajaxFormSubmit($(form))
+            submitBtn.prop('disabled', false).css("cursor", "default");
+        },
+        rules: {
+            email: {
+                email: true,
+                require_from_group: [1, ".contact-group"]
+            },
+            phone: {
+                require_from_group: [1, ".contact-group"],
+                validPhoneNumber: true
+            },
+        },
+        messages: {
+            firstname: "Required",
+            lastname: "Required",
+            email: {
+                email: "Invalid email address",
+                require_from_group: "Phone and/or email needed"                
+            },
+            phone: {
+                minlength: "Phone number too short",
+                require_from_group: "Phone and/or email needed",
+            },
+        }
+    });
+    submitBtn.prop('disabled', false);
+});

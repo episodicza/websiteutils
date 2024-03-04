@@ -1,0 +1,45 @@
+function getCookieDomain(h = window.location.hostname) {
+  // if (!h) {
+  //   h = location.hostname;
+  // };
+  let hp = h.split(".");
+  if (hp.length >= 3) {
+    hp = hp.slice(1);
+  };
+  return hp.join('.');
+}
+
+
+
+var cookieTime = 7*24*60*60*1000;
+  function getCookie(a) {
+    var b = document.cookie.match('(^|;)\\s*' + a + '\\s*=\\s*([^;]+)');
+    var v = decodeURIComponent(b ? b.pop() : '');
+    return v ? v : null;
+  };
+  function setCookie(k, v, age) {
+    if (age) {
+      var expiryDate = new Date().getTime() + age;
+      document.cookie = k + "=" + v + ";Expires=" + new Date(expiryDate).toUTCString() + ";Secure;SameSite=Lax;Domain=episodic.co.za;Path=/";
+    } else {
+      document.cookie = k + "=" + v + ";Secure;SameSite=Lax;Domain=episodic.co.za;Path=/";
+    }
+  }
+  function getParam(p) {
+    var match = RegExp('[?&]' + p + '=([^&]*)').exec(window.location.search);
+    return match && decodeURIComponent(match[1].replace(/\+/g, ' '));
+  }
+  function saveTracking(k, isSession=false) {
+    var ck = "eps_" + k;
+    var p = getParam(k);
+    if (p) {
+      setCookie(ck, p, cookieTime);
+    } else {
+      p = getCookie(ck);
+    };
+    return p;
+  };
+
+  var click_id = saveTracking("click_id");
+  var gclid = saveTracking("gclid");
+  

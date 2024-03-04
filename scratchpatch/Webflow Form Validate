@@ -1,0 +1,171 @@
+function loadItiForForm(form) {
+  let telInputs = $(":input[type='tel']", form);
+  telInputs.each(function () {
+    let iti = window.intlTelInputGlobals.getInstance(this);
+    if (iti != null) { iti.destroy(); }
+    iti = window.intlTelInput(this, {
+      utilsScript: "https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/js/utils.js",
+      onlyCountries: ["za"],
+      allowDropdown: true,
+      autoPlaceholder: "aggressive",
+      hiddenInput: this.name + "_e164",
+    });
+  });
+}
+
+function formValidation(formSelector, options, successCallback) {
+  let form = $(formSelector);
+
+  jQuery.validator.addMethod(
+    "validPhoneNumber",
+    function (value, element) {
+      if (value.trim()) {
+        const iti = window.intlTelInputGlobals.getInstance(element);
+        return iti.isValidNumber() && iti.getNumber().length > 11;
+      }
+      return true;
+    }, "Invalid phone number"
+  );
+
+  loadItiForForm(form);
+
+  let baseOptions = {
+    errorClass: "form-error",
+    validClass: "form-valid",
+    errorPlacement: function (error, element) {
+      if (element.parent().hasClass("iti")) {
+        error.insertAfter(element.parent());
+      } else {
+        error.insertAfter(element);
+      }
+    },
+    highlight: function (element, errorClass, validClass) {
+      $(element).addClass("field-error").removeClass("field-valid");
+    },
+    unhighlight: function (element, errorClass, validClass) {
+      $(element).addClass("field-valid").removeClass("field-error");
+    },
+    submitHandler: function (formElem) {
+      let submitBtn = form.find(":input[type='submit']");
+      submitBtn.prop("disabled", true).css("cursor", "progress");
+      let doneBlock = $(".w-form-done", form.parent());
+      let failBlock = $(".w-form-fail", form.parent());
+      let data = {
+        fields: Object.fromEntries(new FormData(formElem)),
+        meta: { href: location.href },
+      };
+
+      $.ajax({
+        type: form.attr("method") || "post",
+        url: form.attr("action"),
+        contentType: "application/json",
+        data: JSON.stringify(data),
+      })
+      .done((returnData, textStatus, jqXHR) => {
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({
+          event: "Form Submission",
+          form_type: "Request Quote",
+          form_product: data.fields.product || null,
+          form_id: formElem.id || null,
+          email_address: data.fields.email || null,
+          phone_number: data.fields.phone_e164 || data.fields.phone || null,
+          first_name: data.fields.first_name || data.fields.firstname || null,
+          last_name: data.fields.last_name || data.fields.lastname || null,
+        });
+        let successRedirect = form.attr("redirect") || form.data("redirect") || null;
+        if (successCallback) {
+          successCallback(formElem);
+        }
+        if (successRedirect) {
+          window.location.href = successRedirect;
+        } else {
+          form.hide();
+          failBlock.hide();
+          doneBlock.show();
+          $([document.documentElement, document.body]).animate({
+            scrollTop: doneBlock.offset().top - 250,
+          }, 300);
+        }
+      })
+      .fail((jqXHR, textStatus, errorThrown) => {
+        console.log(errorThrown);
+        form.show();
+        doneBlock.hide();
+        failBlock.show();
+      })
+      .always(() => {
+        submitBtn.prop("disabled", false).css("cursor", "default");
+      });
+    },
+  };
+  // jquery-validate
+  form.validate({ ...baseOptions, ...options });
+}
+
+// other form specific setup
+let options = {
+  rules: {
+    email: {
+      email: true,
+      require_from_group: [1, "[data-require-from-group='contact']"],
+    },
+    phone: {
+      require_from_group: [1, "[data-require-from-group='contact']"],
+      validPhoneNumber: true,
+    },
+  },
+  messages: {
+    email: {
+      email: "Invalid email address",
+      require_from_group: "Phone and/or email needed",
+    },
+    phone: {
+      require_from_group: "Phone and/or email needed",
+    },
+  },
+};
+
+formValidation("#quote-form-funeral", options);
+
+formValidation("#quote-form-health-insurance", options);
+
+formValidation("#contact-form", options);
+
+
+// The links to include
+/*
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/css/intlTelInput.css">
+<script src="https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/js/intlTelInput.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery-validation@1.19.5/dist/jquery.validate.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery-validation@1.19.5/dist/additional-methods.min.js"></script>
+*/
+
+
+// Other Form specific
+let options = {
+  rules: {
+    "form1-email": {
+      email: true,
+      require_from_group: [1, "[data-require-from-group='contact']"],
+    },
+    "form1-phone2": {
+      require_from_group: [1, "[data-require-from-group='contact']"],
+      validPhoneNumber: true,
+    },
+    "form1-phone1": {
+      validPhoneNumber: true,
+    },
+  },
+  messages: {
+    "form1-email": {
+      email: "Invalid email address",
+      require_from_group: "Phone and/or email needed",
+    },
+    "form1-phone2": {
+      require_from_group: "Phone and/or email needed",
+    },
+  },
+};
+formValidation("wf-form-form1", options);
+
